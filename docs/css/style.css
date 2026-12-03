@@ -383,6 +383,7 @@ a:hover { text-decoration: underline; }
 }
 
 .card-name { font-size: 20px; font-weight: 700; margin: 4px 0 0; color: var(--text); }
+.card-sku { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); opacity: 0.7; margin: -2px 0 0; }
 .card-desc { font-size: 14px; color: var(--muted); margin: 0; }
 .card-meta { display: flex; justify-content: space-between; font-size: 15px; font-weight: 600; color: var(--muted); }
 .card-price { color: var(--cyan); text-shadow: 0 0 10px rgba(1, 205, 254, 0.5); }

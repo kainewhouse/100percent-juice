@@ -124,6 +124,7 @@ function renderProducts() {
     card.innerHTML = `
       <div class="card-img"><img src="${p.img}" alt="${escapeHtml(p.displayName)}" loading="lazy"></div>
       <h3 class="card-name">${escapeHtml(p.displayName)}</h3>
+      ${p.originalName ? `<p class="card-sku" title="Original StickerMule name">${escapeHtml(p.originalName)}</p>` : ""}
       <p class="card-desc">${escapeHtml(p.description)}</p>
       <div class="card-meta">
         <span class="card-size">${escapeHtml(p.size)}</span>

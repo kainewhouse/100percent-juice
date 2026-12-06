@@ -17,7 +17,7 @@ const ORDERS_KEY = "juice-orders"; // [ { ...order }, ... ] local copy of past o
    inbox this key was created for. The key is safe to publish: it can only
    send mail to that one inbox and doesn't reveal the address.
    Leave empty to skip emailing (the buyer can still copy their order). */
-const ORDER_EMAIL_KEY = "";
+const ORDER_EMAIL_KEY = "f08d5fee-e55b-432f-abcf-d9f288093411";
 
 /* --------------------------------------------------------------------------
    Tiny storage helpers

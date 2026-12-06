@@ -867,3 +867,7 @@ a:hover { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0.01ms !important; }
 }
+
+/* Order form extras */
+.field .optional { font-weight: 400; color: var(--muted-dim); }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }

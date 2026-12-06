@@ -11,7 +11,13 @@
    localStorage keys
    -------------------------------------------------------------------------- */
 const CART_KEY = "juice-cart";     // { "<uuid>": quantity, ... }
-const ORDERS_KEY = "juice-orders"; // [ { ...order }, ... ] for a future backend
+const ORDERS_KEY = "juice-orders"; // [ { ...order }, ... ] local copy of past orders
+
+/* Web3Forms access key (https://web3forms.com). Orders are emailed to the
+   inbox this key was created for. The key is safe to publish: it can only
+   send mail to that one inbox and doesn't reveal the address.
+   Leave empty to skip emailing (the buyer can still copy their order). */
+const ORDER_EMAIL_KEY = "";
 
 /* --------------------------------------------------------------------------
    Tiny storage helpers
@@ -42,10 +48,7 @@ function setCart(cart) {
   updateCartCount();
 }
 
-/* Save an order locally so a real backend can be wired up later.
-   NOTE: this is where a real order endpoint would go — e.g.
-   fetch("/api/orders", { method: "POST", body: JSON.stringify(order) })
-   For now we only persist to localStorage (see ORDERS_KEY). */
+/* Keep a local copy of each order in this browser (see ORDERS_KEY). */
 function saveOrder(order) {
   const orders = readJSON(ORDERS_KEY, []);
   orders.push(order);
@@ -334,7 +337,7 @@ function initFulfillment() {
 }
 
 /* --------------------------------------------------------------------------
-   Order submission (no server — friendly confirmation + mailto)
+   Order submission (emailed via Web3Forms, with copy-to-clipboard fallback)
    -------------------------------------------------------------------------- */
 function buildOrderText(order) {
   const lines = [];
@@ -346,11 +349,34 @@ function buildOrderText(order) {
   lines.push("");
   lines.push("Total: " + order.total);
   lines.push("Name: " + order.name);
+  if (order.contact) lines.push("Contact: " + order.contact);
   lines.push("Fulfillment: Local pickup");
   return lines.join("\n");
 }
 
-function renderConfirmation(order) {
+/* Email the order to Kai. Resolves true only if Web3Forms accepted it. */
+async function sendOrderEmail(order, botcheck) {
+  if (!ORDER_EMAIL_KEY) return false;
+  try {
+    const res = await fetch("https://api.web3forms.com/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        access_key: ORDER_EMAIL_KEY,
+        subject: `100% Juice order from ${order.name} (${order.total})`,
+        from_name: "100% Juice Sticker Shop",
+        message: buildOrderText(order),
+        botcheck: botcheck || "",
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return res.ok && data.success === true;
+  } catch {
+    return false;
+  }
+}
+
+function renderConfirmation(order, emailed) {
   const wrap = document.getElementById("order-confirm");
   if (!wrap) return;
   const text = buildOrderText(order);
@@ -359,6 +385,9 @@ function renderConfirmation(order) {
       <h3>Order placed! 🧃</h3>
       <p>Thanks, <strong>${escapeHtml(order.name)}</strong>! Here's what you ordered (pickup only, natch):</p>
       <pre>${escapeHtml(text)}</pre>
+      ${emailed
+        ? `<p class="copy-status">Kai got your order and will reach out about pickup.</p>`
+        : `<p>Couldn't send it automatically &mdash; copy it and text it to Kai.</p>`}
       <p>
         <button class="btn btn-yellow" id="copy-order-btn" type="button">Copy your order 🧃</button>
         <span id="copy-order-status" class="copy-status" role="status" aria-live="polite"></span>
@@ -424,7 +453,7 @@ function renderConfirmation(order) {
 function initOrderForm() {
   const form = document.getElementById("order-form");
   if (!form) return;
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const notice = document.getElementById("checkout-notice");
     const nameInput = document.getElementById("first-name");
@@ -451,17 +480,29 @@ function initOrderForm() {
       return;
     }
 
+    const contactInput = document.getElementById("contact");
+    const contact = (contactInput && contactInput.value || "").trim();
+    const honeypot = form.querySelector('input[name="botcheck"]');
+
     const order = {
       name,
+      contact,
       fulfillment: "pickup",
       items,
       total: formatMoney(cartTotal()),
       createdAt: new Date().toISOString(),
     };
 
-    // Persist locally (swap this for a real endpoint later — see saveOrder notes).
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Sending…"; }
+    if (notice) notice.textContent = "";
+
+    const emailed = await sendOrderEmail(order, honeypot && honeypot.checked ? "on" : "");
+
+    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Place order"; }
+
     saveOrder(order);
-    renderConfirmation(order);
+    renderConfirmation(order, emailed);
 
     // Clear the cart after a successful order.
     setCart({});

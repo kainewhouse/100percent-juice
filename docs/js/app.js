@@ -22,8 +22,9 @@ const ORDER_EMAIL_KEY = "f08d5fee-e55b-432f-abcf-d9f288093411";
 /* Anti-spam limits (per browser — they slow down excited friends; the
    hCaptcha check, enforced by Web3Forms, is what stops bots). */
 const MAX_QTY_PER_STICKER = 10;
-const ORDER_COOLDOWN_MS = 2 * 60 * 1000;   // one order every 2 minutes
-const MAX_ORDERS_PER_DAY = 3;
+const BURST_WINDOW_MS = 5 * 60 * 1000;     // at most MAX_ORDERS_PER_BURST
+const MAX_ORDERS_PER_BURST = 2;            //   orders in any 5 minutes
+const MAX_ORDERS_PER_DAY = 10;
 
 /* --------------------------------------------------------------------------
    Tiny storage helpers
@@ -64,10 +65,11 @@ function orderLimitMessage() {
   if (times.length >= MAX_ORDERS_PER_DAY) {
     return `That's ${MAX_ORDERS_PER_DAY} orders today — Kai's got it from here! Text Kai if you need to change something.`;
   }
-  const last = Math.max(0, ...times);
-  if (now - last < ORDER_COOLDOWN_MS) {
-    const secs = Math.ceil((ORDER_COOLDOWN_MS - (now - last)) / 1000);
-    return `Whoa, slow down! You can place another order in ${secs}s.`;
+  const recent = times.filter((t) => now - t < BURST_WINDOW_MS);
+  if (recent.length >= MAX_ORDERS_PER_BURST) {
+    const secs = Math.ceil((BURST_WINDOW_MS - (now - Math.min(...recent))) / 1000);
+    const wait = secs >= 60 ? `${Math.ceil(secs / 60)} min` : `${secs}s`;
+    return `Whoa, slow down! You can place another order in ${wait}.`;
   }
   return null;
 }

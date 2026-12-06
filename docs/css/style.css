@@ -729,6 +729,18 @@ a:hover { text-decoration: underline; }
   text-shadow: 0 0 18px rgba(255, 43, 214, 0.5);
 }
 .donate-card .lede { color: var(--muted); }
+.donate-card .venmo-btn { margin: 6px 0 4px; }
+/* Phones/tablets (touch): button first, QR is secondary. Computers: QR first. */
+.only-touch { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .only-touch { display: inline; }
+  .only-desktop { display: none; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .donate-card { display: flex; flex-direction: column; align-items: center; }
+  .donate-card .venmo-btn { order: 1; }
+  .donate-card .venmo-btn ~ p { order: 2; }
+}
 .donate-card img {
   border-radius: var(--radius);
   margin: 18px auto 8px;

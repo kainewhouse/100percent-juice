@@ -22,7 +22,7 @@
   <nav id="sidebar" class="sidebar" aria-label="Main menu">
     <button id="sidebar-close" class="sidebar-close" aria-label="Close menu">&times;</button>
     <a href="index.html">Home</a>
-    <a href="products.html">Products</a>
+    <a href="products.html">Sticker Shop</a>
     <a href="projects.html">Projects</a>
     <a href="donate.html">Donate</a>
   </nav>
@@ -30,8 +30,12 @@
   <main class="wrap">
     <div class="donate-card">
       <h1>Buy me a juice box</h1>
-      <p class="lede">Scan the code below with the Venmo app to send a lil' something.</p>
-      <img src="img/venmo-qr.png" alt="Venmo QR code">
+      <p class="lede">
+        <span class="only-desktop">Scan the code with your phone's camera or the Venmo app to send a lil' something &mdash; or use the button.</span>
+        <span class="only-touch">Tap the button to open Venmo and send a lil' something.</span>
+      </p>
+      <a class="btn venmo-btn" href="https://venmo.com/code?user_id=2040711616659456202" target="_blank" rel="noopener">Pay with Venmo</a>
+      <img src="img/venmo-qr.png" alt="Venmo QR code (opens the same Venmo page as the button)">
       <p>Thank you!</p>
     </div>
   </main>

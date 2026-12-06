@@ -19,6 +19,12 @@ const ORDERS_KEY = "juice-orders"; // [ { ...order }, ... ] local copy of past o
    Leave empty to skip emailing (the buyer can still copy their order). */
 const ORDER_EMAIL_KEY = "f08d5fee-e55b-432f-abcf-d9f288093411";
 
+/* Anti-spam limits (per browser — they slow down excited friends; the
+   hCaptcha check, enforced by Web3Forms, is what stops bots). */
+const MAX_QTY_PER_STICKER = 10;
+const ORDER_COOLDOWN_MS = 2 * 60 * 1000;   // one order every 2 minutes
+const MAX_ORDERS_PER_DAY = 3;
+
 /* --------------------------------------------------------------------------
    Tiny storage helpers
    -------------------------------------------------------------------------- */
@@ -46,6 +52,24 @@ function getCart() {
 function setCart(cart) {
   writeJSON(CART_KEY, cart);
   updateCartCount();
+}
+
+/* If this browser has ordered too recently or too often, return a message
+   saying so; otherwise null. Uses the local order history. */
+function orderLimitMessage() {
+  const now = Date.now();
+  const times = readJSON(ORDERS_KEY, [])
+    .map((o) => Date.parse(o.createdAt))
+    .filter((t) => !isNaN(t) && now - t < 24 * 60 * 60 * 1000);
+  if (times.length >= MAX_ORDERS_PER_DAY) {
+    return `That's ${MAX_ORDERS_PER_DAY} orders today — Kai's got it from here! Text Kai if you need to change something.`;
+  }
+  const last = Math.max(0, ...times);
+  if (now - last < ORDER_COOLDOWN_MS) {
+    const secs = Math.ceil((ORDER_COOLDOWN_MS - (now - last)) / 1000);
+    return `Whoa, slow down! You can place another order in ${secs}s.`;
+  }
+  return null;
 }
 
 /* Keep a local copy of each order in this browser (see ORDERS_KEY). */
@@ -147,7 +171,7 @@ function renderProducts() {
    -------------------------------------------------------------------------- */
 function addToCart(uuid) {
   const cart = getCart();
-  cart[uuid] = (cart[uuid] || 0) + 1;
+  cart[uuid] = Math.min((cart[uuid] || 0) + 1, MAX_QTY_PER_STICKER);
   setCart(cart);
   renderCart();
 }
@@ -157,7 +181,7 @@ function setQty(uuid, qty) {
   if (qty <= 0) {
     delete cart[uuid];
   } else {
-    cart[uuid] = qty;
+    cart[uuid] = Math.min(qty, MAX_QTY_PER_STICKER);
   }
   setCart(cart);
   renderCart();
@@ -355,19 +379,20 @@ function buildOrderText(order) {
 }
 
 /* Email the order to Kai. Resolves true only if Web3Forms accepted it. */
-async function sendOrderEmail(order, botcheck) {
+async function sendOrderEmail(order, botcheck, captchaToken) {
   if (!ORDER_EMAIL_KEY) return false;
+  const body = new FormData();
+  body.append("access_key", ORDER_EMAIL_KEY);
+  body.append("subject", `100% Juice order from ${order.name} (${order.total})`);
+  body.append("from_name", "100% Juice Sticker Shop");
+  body.append("message", buildOrderText(order));
+  body.append("botcheck", botcheck || "");
+  body.append("h-captcha-response", captchaToken || "");
   try {
     const res = await fetch("https://api.web3forms.com/submit", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({
-        access_key: ORDER_EMAIL_KEY,
-        subject: `100% Juice order from ${order.name} (${order.total})`,
-        from_name: "100% Juice Sticker Shop",
-        message: buildOrderText(order),
-        botcheck: botcheck || "",
-      }),
+      headers: { Accept: "application/json" },
+      body,
     });
     const data = await res.json().catch(() => ({}));
     return res.ok && data.success === true;
@@ -480,6 +505,18 @@ function initOrderForm() {
       return;
     }
 
+    const limitMsg = orderLimitMessage();
+    if (limitMsg) {
+      if (notice) notice.textContent = limitMsg;
+      return;
+    }
+    const captchaField = form.querySelector('[name="h-captcha-response"]');
+    const captchaToken = captchaField ? captchaField.value : "";
+    if (!captchaToken) {
+      if (notice) notice.textContent = "Please tick the \"I am human\" box first.";
+      return;
+    }
+
     const contactInput = document.getElementById("contact");
     const contact = (contactInput && contactInput.value || "").trim();
     const honeypot = form.querySelector('input[name="botcheck"]');
@@ -497,7 +534,8 @@ function initOrderForm() {
     if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Sending…"; }
     if (notice) notice.textContent = "";
 
-    const emailed = await sendOrderEmail(order, honeypot && honeypot.checked ? "on" : "");
+    const emailed = await sendOrderEmail(order, honeypot && honeypot.checked ? "on" : "", captchaToken);
+    if (window.hcaptcha) { try { window.hcaptcha.reset(); } catch { /* ignore */ } }
 
     if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Place order"; }
 

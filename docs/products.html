@@ -67,6 +67,9 @@
           </div>
           <!-- Spam trap: hidden from people, bots tend to tick it. -->
           <input type="checkbox" name="botcheck" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <!-- hCaptcha (Web3Forms' free shared site key); Web3Forms rejects
+               orders without a valid token once hCaptcha is on in its dashboard. -->
+          <div class="h-captcha" data-sitekey="50b2fe65-b00b-4b9e-ad62-3ba471098be2" data-theme="dark"></div>
           <button class="btn" type="submit">Place order</button>
         </form>
 
@@ -77,5 +80,6 @@
 
   <script src="js/products-data.js"></script>
   <script src="js/app.js"></script>
+  <script src="https://js.hcaptcha.com/1/api.js" async defer></script>
 </body>
 </html>
